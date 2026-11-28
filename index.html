@@ -72,6 +72,7 @@ section.cat{margin-top:26px;scroll-margin-top:170px}
 @media(min-width:760px){.grid{grid-template-columns:repeat(2,1fr)}}
 .item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px}
 .item-text{flex:1;min-width:0}
+.item-thumb{width:58px;height:58px;object-fit:cover;border-radius:12px;flex:none}
 .item h3{margin:0;font-size:16px}
 .item .desc{font-size:12px;color:var(--muted);line-height:1.6;margin-top:3px}
 .item-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:112px}
@@ -287,6 +288,13 @@ select.inp{background:#fff}
     <input class="inp" id="fP1" type="number" min="0" placeholder="160">
     <label class="fl">السعر الثاني (اختياري - للحجم الأكبر)</label>
     <input class="inp" id="fP2" type="number" min="0" placeholder="240">
+    <label class="fl">صورة المنتج (اختياري)</label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label for="fImgFile" style="border:1.5px solid var(--gold,#c9973f);border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:14px">اختر صورة من الجهاز</label>
+      <input id="fImgFile" type="file" accept="image/*" style="display:none">
+      <img id="fImgPreview" alt="معاينة صورة المنتج" style="display:none;width:64px;height:64px;object-fit:cover;border-radius:12px">
+      <button type="button" class="ghost-btn" id="fImgClear" style="display:none">حذف الصورة</button>
+    </div>
     <button class="order-btn" id="adminSave">حفظ الصنف</button>
     <div class="admin-actions">
       <button id="adminExport">تصدير المنيو</button>
@@ -295,13 +303,16 @@ select.inp{background:#fff}
     </div>
     <input type="file" id="adminImport" accept="application/json" hidden>
     <button class="ghost-btn" id="adminClose">إغلاق</button>
-    <p style="font-size:13px;color:#7a6a58;line-height:1.8">التعديلات بتتحفظ على نفس الجهاز. عشان تتنشر لكل العملاء، صدّر المنيو وابعت الملف للنشر.</p>
+    <p style="font-size:13px;color:#7a6a58;line-height:1.8">أي تعديل تحفظه هنا بيتنشر أونلاين ويظهر لكل العملاء فورًا.</p>
   </div>
 </div>
 
 <div class="lightbox" id="lightbox"><img id="lightboxImg" alt="صورة المنيو"></div>
 <div class="toast" id="toast"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 const WA_NUMBER="201097501007";
 const ADMIN_PIN="2468";
@@ -404,6 +415,42 @@ const DEFAULT_MENU=[
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function loadMenu(){try{const s=JSON.parse(localStorage.getItem(MENU_KEY)||"null");if(Array.isArray(s)&&s.length)return s}catch(e){}return clone(DEFAULT_MENU)}
 let MENU=loadMenu();
+let IMAGES={};try{IMAGES=JSON.parse(localStorage.getItem("chef_images_v1")||"{}")}catch(e){IMAGES={}}
+function saveImages(){try{localStorage.setItem("chef_images_v1",JSON.stringify(IMAGES))}catch(e){}}
+const FIREBASE_CONFIG={apiKey:"AIzaSyAVAislyGdJLn1jeRHjZ6UZAoQdIj0-VfU",authDomain:"amu-shrimbo.firebaseapp.com",projectId:"amu-shrimbo",storageBucket:"amu-shrimbo.firebasestorage.app",messagingSenderId:"751293590743",appId:"1:751293590743:web:f8e528885fbb3108451492"};
+const PUB_TOKEN="eeff1784e8b2071f3b2ee7a38a585af1";
+let db=null,auth=null,panelUnlocked=false,knownImgNames=new Set(Object.keys(IMAGES));
+try{if(window.firebase){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.firestore();auth=firebase.auth()}}catch(e){}
+async function ensureAnon(){if(!auth)return false;if(auth.currentUser)return true;try{await auth.signInAnonymously();return true}catch(e){return false}}
+async function publishOnline(silent){
+  if(!db||!panelUnlocked)return false;
+  try{
+    if(!await ensureAnon())throw new Error("auth");
+    await db.collection("menus").doc("the-chef").set({json:JSON.stringify(MENU),pub:PUB_TOKEN,updatedAt:Date.now()});
+    const batch=db.batch();
+    Object.keys(IMAGES).forEach(n=>{batch.set(db.collection("chefImages").doc(encodeURIComponent(n)),{name:n,img:IMAGES[n],pub:PUB_TOKEN,updatedAt:Date.now()});knownImgNames.add(n)});
+    knownImgNames.forEach(n=>{if(!IMAGES[n])batch.delete(db.collection("chefImages").doc(encodeURIComponent(n)))});
+    await batch.commit();
+    try{localStorage.removeItem("chef_pending_publish")}catch(e){}
+    if(!silent)toast("تم النشر أونلاين — ظاهر للعملاء الآن");
+    return true;
+  }catch(e){if(!silent)toast("تعذر النشر أونلاين — جرّب تاني");return false}
+}
+async function loadOnline(){
+  if(!db)return;
+  try{
+    const snap=await db.collection("menus").doc("the-chef").get();
+    if(!snap.exists)return;
+    const data=JSON.parse(snap.data().json||"null");
+    if(!Array.isArray(data)||!data.length||!data.every(c=>c&&c.title&&Array.isArray(c.items)))return;
+    const imgs=await db.collection("chefImages").get();
+    const map={};imgs.forEach(d=>{const v=d.data();if(v&&v.name&&v.img){map[v.name]=v.img;knownImgNames.add(v.name)}});
+    MENU=data;IMAGES=map;
+    try{localStorage.setItem(MENU_KEY,JSON.stringify(MENU))}catch(e){}
+    saveImages();renderCats();renderMenu();
+    if(document.getElementById("adminModal").classList.contains("open"))renderAdmin();
+  }catch(e){}
+}
 let cart=[];try{cart=JSON.parse(localStorage.getItem("chef_cart")||"[]")}catch(e){cart=[]}
 const $=id=>document.getElementById(id);
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -416,7 +463,7 @@ function renderCats(){
 function itemHTML(cat,ci,it,ii){
   const name=it[0],desc=it[1]||"",p1=it[2],p2=it[3];
   const isNew=desc==="جديد";
-  let h='<div class="item"><div class="item-text"><h3>'+esc(name)+(isNew?'<span class="newtag">جديد</span>':"")+'</h3>';
+  let h='<div class="item">'+(IMAGES[name]?'<img class="item-thumb" src="'+IMAGES[name]+'" alt="" loading="lazy" onerror="this.remove()">':"")+'<div class="item-text"><h3>'+esc(name)+(isNew?'<span class="newtag">جديد</span>':"")+'</h3>';
   if(desc&&!isNew)h+='<div class="desc">'+esc(desc)+'</div>';
   h+='</div><div class="item-actions">';
   if(p2!=null&&cat.sizes){
@@ -487,7 +534,7 @@ document.querySelectorAll("[data-full]").forEach(img=>img.onclick=()=>{$("lightb
 $("lightbox").onclick=()=>$("lightbox").classList.remove("open");
 /* Admin */
 let editIdx=-1;
-function saveMenu(){try{localStorage.setItem(MENU_KEY,JSON.stringify(MENU))}catch(e){}renderCats();renderMenu();renderAdmin()}
+function saveMenu(){try{localStorage.setItem(MENU_KEY,JSON.stringify(MENU))}catch(e){}saveImages();renderCats();renderMenu();renderAdmin();try{localStorage.setItem("chef_pending_publish","1")}catch(e){}if(panelUnlocked)publishOnline(false)}
 function renderAdmin(){
   const sel=$("adminCat");const cur=sel.value;
   sel.innerHTML=MENU.map((c,i)=>'<option value="'+i+'">'+esc(c.title)+'</option>').join("");
@@ -496,10 +543,20 @@ function renderAdmin(){
   let lastOrder=null;try{lastOrder=JSON.parse(localStorage.getItem("chef_last_order")||"null")}catch(e){}
   $("adminStats").innerHTML="<span>الأقسام: "+MENU.length+"</span><span>الأصناف: "+MENU.reduce((a,c)=>a+c.items.length,0)+"</span>"+(lastOrder?"<span>آخر طلب محلي: "+esc(lastOrder.ref)+" — "+lastOrder.total+" ج</span>":"");
   $("adminList").innerHTML=cat.items.map((it,i)=>'<div class="admin-item"><div class="nm">'+esc(it[0])+'<br><small>'+it[2]+(it[3]!=null?" / "+it[3]:"")+' ج</small></div><button class="mini edit" data-edit="'+i+'">تعديل</button><button class="mini del" data-del="'+i+'">حذف</button></div>').join("")||'<div class="empty">لا توجد أصناف</div>';
-  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=+b.dataset.edit;editIdx=i;const it=cat.items[i];$("fName").value=it[0];$("fDesc").value=it[1]||"";$("fP1").value=it[2];$("fP2").value=it[3]==null?"":it[3];$("adminSave").textContent="حفظ التعديل"});
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=+b.dataset.edit;editIdx=i;const it=cat.items[i];$("fName").value=it[0];$("fDesc").value=it[1]||"";$("fP1").value=it[2];$("fP2").value=it[3]==null?"":it[3];setAdminImg(IMAGES[it[0]]||"");$("adminSave").textContent="حفظ التعديل"});
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const i=+b.dataset.del;if(!confirm("حذف "+cat.items[i][0]+"؟"))return;cat.items.splice(i,1);editIdx=-1;saveMenu();toast("تم الحذف")});
 }
-function clearForm(){$("fName").value="";$("fDesc").value="";$("fP1").value="";$("fP2").value="";editIdx=-1;$("adminSave").textContent="حفظ الصنف"}
+let adminImgData="";
+function setAdminImg(v){adminImgData=v||"";const pv=$("fImgPreview");if(adminImgData){pv.src=adminImgData;pv.style.display="block";$("fImgClear").style.display="inline-block"}else{pv.removeAttribute("src");pv.style.display="none";$("fImgClear").style.display="none"}}
+$("fImgClear").onclick=()=>{$("fImgFile").value="";setAdminImg("")};
+$("fImgFile").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);const im=new Image();
+  im.onload=()=>{const max=420;const sc=Math.min(1,max/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);setAdminImg(cv.toDataURL("image/jpeg",.72));toast("تم تجهيز الصورة — اضغط حفظ الصنف")};
+  im.onerror=()=>{URL.revokeObjectURL(url);toast("تعذر قراءة الصورة")};
+  im.src=url;
+});
+function clearForm(){$("fName").value="";$("fDesc").value="";$("fP1").value="";$("fP2").value="";$("fImgFile").value="";setAdminImg("");editIdx=-1;$("adminSave").textContent="حفظ الصنف"}
 $("adminCat").onchange=()=>{clearForm();renderAdmin()};
 $("catAdd").onclick=()=>{const name=prompt("اسم القسم الجديد");if(!name||!name.trim())return;MENU.push({id:"cat"+Date.now(),title:name.trim(),items:[]});saveMenu();$("adminCat").value=MENU.length-1;renderAdmin();toast("تمت إضافة القسم")};
 $("catDel").onclick=()=>{if(MENU.length<=1){toast("لازم يفضل قسم واحد على الأقل");return}const i=+$("adminCat").value||0;if(!confirm("حذف قسم "+MENU[i].title+" بكل أصنافه؟"))return;MENU.splice(i,1);clearForm();saveMenu();toast("تم حذف القسم")};
@@ -509,7 +566,8 @@ $("adminSave").onclick=()=>{
   const p2v=$("fP2").value.trim();const item=[name,$("fDesc").value.trim(),p1];
   if(p2v!=="")item.push(parseFloat(p2v));
   const cat=MENU[+$("adminCat").value||0];
-  if(editIdx>=0)cat.items[editIdx]=item;else cat.items.push(item);
+  if(editIdx>=0){const oldName=cat.items[editIdx][0];if(oldName!==name)delete IMAGES[oldName];cat.items[editIdx]=item}else cat.items.push(item);
+  if(adminImgData)IMAGES[name]=adminImgData;else delete IMAGES[name];
   clearForm();saveMenu();toast("تم الحفظ");
 };
 $("adminExport").onclick=()=>{
@@ -526,10 +584,12 @@ $("openAdmin").onclick=()=>{$("adminPin").value="";$("pinModal").classList.add("
 $("pinCancel").onclick=()=>$("pinModal").classList.remove("open");
 $("pinGo").onclick=()=>{
   if($("adminPin").value!==ADMIN_PIN){toast("رمز الدخول غير صحيح");return}
+  panelUnlocked=true;
   $("pinModal").classList.remove("open");clearForm();renderAdmin();$("adminModal").classList.add("open");
+  ensureAnon().then(()=>{let pend=false;try{pend=localStorage.getItem("chef_pending_publish")==="1"}catch(e){}if(pend)publishOnline(false)});
 };
 $("adminClose").onclick=()=>$("adminModal").classList.remove("open");
-renderCats();renderMenu();renderCart();
+renderCats();renderMenu();renderCart();loadOnline();
 document.querySelectorAll("[data-feat]").forEach(b=>b.onclick=()=>{const p=b.dataset.feat.split("|").map(Number);addToCart(p[0],p[1],p[2])});
 if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add("in")}),{threshold:.12});document.querySelectorAll(".reveal").forEach(el=>io.observe(el))}else{document.querySelectorAll(".reveal").forEach(el=>el.classList.add("in"))}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
