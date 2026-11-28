@@ -108,6 +108,7 @@ footer a{color:var(--yellow);font-weight:700}
 .total{display:flex;justify-content:space-between;font-size:18px;font-weight:900;padding:14px 0;color:var(--red-d)}
 .inp{width:100%;border:2px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;margin-bottom:9px;font-family:inherit}
 .delivery-note{background:#fff7e0;border:1px solid #f0c94a;color:#7a5200;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:800;line-height:1.7;margin-bottom:10px}
+.pay-note{background:#eaf6ee;border:1px solid #9fd8ae;color:#14532d;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:900;line-height:1.7;margin-bottom:10px;text-align:center}
 .order-btn{width:100%;background:var(--green);color:#fff;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:900}
 .ghost-btn{width:100%;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;font-weight:800;margin-top:9px}
 .empty{text-align:center;color:var(--muted);padding:22px 0;font-size:15px}
@@ -255,7 +256,9 @@ select.inp{background:#fff}
     <div class="total"><span>الإجمالي</span><span id="cartTotal">0 ج</span></div>
     <div class="ordertype"><label><input type="radio" name="otype" value="توصيل" checked> 🛵 توصيل للموقع</label><label><input type="radio" name="otype" value="استلام من المطعم"> 🏪 استلام من الفرع</label></div>
     <div class="delivery-note" id="deliveryFeeNote">🛵 رسوم التوصيل: داخل فارسكور 20 جنيه، وخارج فارسكور تُحدد حسب الموقع</div>
-    <select class="inp" id="payMethod"><option>الدفع عند الاستلام</option><option>الدفع عند التوصيل</option></select>
+    <label class="fl" for="payMethod">طريقة الدفع</label>
+    <select class="inp" id="payMethod"><option value="الدفع عند الاستلام">الدفع عند الاستلام</option><option value="تحويل إنستا باي / كاش على 01093050247">تحويل إنستا باي / كاش — 01093050247</option></select>
+    <div class="pay-note" id="payNote" style="display:none">رقم التحويل إنستا باي / كاش: <span dir="ltr">01093050247</span></div>
     <div class="refbox" id="orderRefBox">رقم الطلب هيظهر هنا عند التأكيد</div>
     <input class="inp" id="custName" placeholder="الاسم (اختياري)">
     <div id="addressField">
@@ -517,6 +520,8 @@ $("closeCart").onclick=()=>{$("cartWrap").classList.remove("open")};
 $("cartWrap").addEventListener("click",e=>{if(e.target.id==="cartWrap")$("cartWrap").classList.remove("open")});
 function syncDeliveryUI(){const d=document.querySelector('input[name="otype"]:checked').value==="توصيل";$("addressField").style.display=d?"block":"none";$("deliveryFeeNote").style.display=d?"block":"none"}
 document.querySelectorAll('input[name="otype"]').forEach(r=>r.onchange=syncDeliveryUI);syncDeliveryUI();
+function syncPayUI(){$("payNote").style.display=$("payMethod").value.includes("01093050247")?"block":"none"}
+$("payMethod").onchange=syncPayUI;syncPayUI();
 $("sendOrder").onclick=()=>{
   if(!cart.length){toast("السلة فاضية");return}
   const otype=document.querySelector('input[name="otype"]:checked').value;
@@ -531,7 +536,7 @@ $("sendOrder").onclick=()=>{
   const nm=$("custName").value.trim(),ad=$("custAddr").value.trim(),nt=$("custNote").value.trim();
   if(nm)msg+="\nالاسم: "+nm;
   if(otype==="توصيل")msg+="\n📍 موقع العميل / العنوان: "+ad;
-  msg+="\nطريقة الدفع المفضلة: "+$("payMethod").value;
+  msg+="\nطريقة الدفع: "+$("payMethod").value;
   if(nt)msg+="\nملاحظات: "+nt;
   try{localStorage.setItem("chef_last_order",JSON.stringify({ref:ref,total:cartTotal(),time:now.toISOString(),items:cart.reduce((a,c)=>a+c.qty,0)}))}catch(e){}
   $("orderRefBox").textContent="رقم طلبك: "+ref+" — ابعت رسالة الواتساب لإتمام الطلب";
