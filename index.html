@@ -338,13 +338,13 @@ section.cat,section.preview-sec,section.branches-sec,section.gallery-sec,section
 <article class="pv-card"><div class="pv-cat">البيتزا</div><h3>بيتزا مارجريتا</h3><p class="pv-desc">جبنة موتزاريلا + صوص الطماطم</p><div class="pv-price">تبدأ من 160 ج</div><button class="pv-add" data-feat="0|0|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">البيتزا</div><h3>بيتزا الشيف</h3><div class="pv-price">420 ج</div><button class="pv-add" data-feat="0|12|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">البيتزا</div><h3>بيتزا سي فود رانش</h3><p class="pv-desc">جبنة موتزاريلا + جمبري + كاليماري + صوص بيتزا + صوص رانش + مشروم + خضروات</p><div class="pv-price">تبدأ من 350 ج</div><button class="pv-add" data-feat="0|23|0">+ إضافة</button></article>
-<article class="pv-card"><div class="pv-cat">كريب الدجاج</div><h3>سوبر فيليه<span class="newtag">جديد</span></h3><div class="pv-price">160 ج</div><button class="pv-add" data-feat="2|10|0">+ إضافة</button></article>
+<article class="pv-card"><div class="pv-cat">كريب الدجاج</div><h3>سوبر فيليه <span class="newtag">جديد</span></h3><div class="pv-price">160 ج</div><button class="pv-add" data-feat="2|10|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">كريب الدجاج</div><h3>كريب الشيف</h3><p class="pv-desc">مجموعة من الأصناف هتعجبك</p><div class="pv-price">200 ج</div><button class="pv-add" data-feat="2|13|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">الوجبات</div><h3>وجبة ميكس جريل</h3><div class="pv-price">220 ج</div><button class="pv-add" data-feat="6|2|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">الريزو</div><h3>ريزو جمبري</h3><div class="pv-price">تبدأ من 150 ج</div><button class="pv-add" data-feat="7|4|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">الباستا</div><h3>نجرسكو</h3><div class="pv-price">150 ج</div><button class="pv-add" data-feat="8|0|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">ساندويتشات الدجاج</div><h3>تشيكن تشيز بيج</h3><div class="pv-price">185 ج</div><button class="pv-add" data-feat="9|8|0">+ إضافة</button></article>
-<article class="pv-card"><div class="pv-cat">ساندويتشات اللحوم</div><h3>ماكس أنجوس<span class="newtag">جديد</span></h3><div class="pv-price">200 ج</div><button class="pv-add" data-feat="10|10|0">+ إضافة</button></article>
+<article class="pv-card"><div class="pv-cat">ساندويتشات اللحوم</div><h3>ماكس أنجوس <span class="newtag">جديد</span></h3><div class="pv-price">200 ج</div><button class="pv-add" data-feat="10|10|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">ساندويتشات السي فود</div><h3>جمبري مشوي</h3><div class="pv-price">تبدأ من 125 ج</div><button class="pv-add" data-feat="11|0|0">+ إضافة</button></article>
 <article class="pv-card"><div class="pv-cat">وجبة الأطفال</div><h3>وجبة الأطفال</h3><p class="pv-desc">برجر + بطاطس + مشروب + لعبة</p><div class="pv-price">150 ج</div><button class="pv-add" data-feat="13|0|0">+ إضافة</button></article>
   </div>
@@ -678,7 +678,7 @@ function renderCats(){
 function itemHTML(cat,ci,it,ii){
   const name=it[0],desc=it[1]||"",p1=it[2],p2=it[3];
   const isNew=desc==="جديد";
-  let h='<div class="item">'+(IMAGES[name]?'<img class="item-thumb" src="'+IMAGES[name]+'" alt="" loading="lazy" onerror="this.remove()">':"")+'<div class="item-text"><h3>'+esc(name)+(isNew?'<span class="newtag">جديد</span>':"")+'</h3>';
+  let h='<div class="item">'+(IMAGES[name]?'<img class="item-thumb" src="'+IMAGES[name]+'" alt="" loading="lazy" onerror="this.remove()">':"")+'<div class="item-text"><h3>'+esc(name)+(isNew?' <span class="newtag">جديد</span>':"")+'</h3>';
   if(desc&&!isNew)h+='<div class="desc">'+esc(desc)+'</div>';
   h+='</div><div class="item-actions">';
   if(p2!=null&&cat.sizes){
